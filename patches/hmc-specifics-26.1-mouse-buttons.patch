@@ -1,0 +1,78 @@
+diff --git a/versions/26_1/src/main/java/me/earth/headlessmc/mc/KeyboardImpl.java b/versions/26_1/src/main/java/me/earth/headlessmc/mc/KeyboardImpl.java
+index 9cb14a6..ae2934c 100644
+--- a/versions/26_1/src/main/java/me/earth/headlessmc/mc/KeyboardImpl.java
++++ b/versions/26_1/src/main/java/me/earth/headlessmc/mc/KeyboardImpl.java
+@@ -6,8 +6,10 @@ import me.earth.headlessmc.mc.keyboard.Key;
+ import me.earth.headlessmc.mc.keyboard.Keyboard;
+ import me.earth.headlessmc.mc.mixins.IInputConstantsKey;
+ import me.earth.headlessmc.mc.mixins.IKeyboardHandler;
++import me.earth.headlessmc.mc.mixins.IMouseHandler;
+ import net.minecraft.client.Minecraft;
+ import net.minecraft.client.input.KeyEvent;
++import net.minecraft.client.input.MouseButtonInfo;
+ import org.jetbrains.annotations.NotNull;
+ import org.lwjgl.glfw.GLFW;
+ 
+@@ -22,20 +24,21 @@ public class KeyboardImpl extends AbstractKeyboard implements Keyboard {
+ 
+     @Override
+     public void performKeyPress(Key key) {
+-        ((IKeyboardHandler) mc.keyboardHandler).invokeKeyPress(
+-                mc.getWindow().handle(),
+-                GLFW.GLFW_PRESS,
+-                new KeyEvent(key.getId(), key.getScanCode(), 0)
+-        );
++        perform(key, GLFW.GLFW_PRESS);
+     }
+ 
+     @Override
+     public void performKeyRelease(Key key) {
+-        ((IKeyboardHandler) mc.keyboardHandler).invokeKeyPress(
+-                mc.getWindow().handle(),
+-                GLFW.GLFW_RELEASE,
+-                new KeyEvent(key.getId(), key.getScanCode(), 0)
+-        );
++        perform(key, GLFW.GLFW_RELEASE);
++    }
++
++    private void perform(Key key, int action) {
++        long window = mc.getWindow().handle();
++        if (key.getName().startsWith("mouse.")) { // the keyboard handler ignores mouse buttons
++            ((IMouseHandler) mc.mouseHandler).invokeOnButton(window, new MouseButtonInfo(key.getId(), 0), action);
++        } else {
++            ((IKeyboardHandler) mc.keyboardHandler).invokeKeyPress(window, action, new KeyEvent(key.getId(), key.getScanCode(), 0));
++        }
+     }
+ 
+     @Override
+diff --git a/versions/26_1/src/main/java/me/earth/headlessmc/mc/mixins/IMouseHandler.java b/versions/26_1/src/main/java/me/earth/headlessmc/mc/mixins/IMouseHandler.java
+new file mode 100644
+index 0000000..f178da4
+--- /dev/null
++++ b/versions/26_1/src/main/java/me/earth/headlessmc/mc/mixins/IMouseHandler.java
+@@ -0,0 +1,13 @@
++package me.earth.headlessmc.mc.mixins;
++
++import net.minecraft.client.MouseHandler;
++import net.minecraft.client.input.MouseButtonInfo;
++import org.spongepowered.asm.mixin.Mixin;
++import org.spongepowered.asm.mixin.gen.Invoker;
++
++@Mixin(MouseHandler.class)
++public interface IMouseHandler {
++    @Invoker("onButton")
++    void invokeOnButton(long l, MouseButtonInfo mouseButtonInfo, int i);
++
++}
+diff --git a/versions/26_1/src/main/resources/mixins.headlessmc.json b/versions/26_1/src/main/resources/mixins.headlessmc.json
+index 0396a77..0dd0a0d 100644
+--- a/versions/26_1/src/main/resources/mixins.headlessmc.json
++++ b/versions/26_1/src/main/resources/mixins.headlessmc.json
+@@ -22,6 +22,7 @@
+   "client": [
+     "AbstractContainerScreenAccessor",
+     "IKeyboardHandler",
++    "IMouseHandler",
+     "MixinChatComponent",
+     "MixinClientCommonPacketListenerImpl",
+     "MixinClientPacketListener",
